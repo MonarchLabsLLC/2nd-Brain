@@ -16,6 +16,7 @@ Everything runs on your computer. Nothing is uploaded. Free and open source unde
 - **Organize Downloads** makes a plan for the loose files in Downloads. You untick anything you want to keep in place, then click Move. Every run can be undone.
 - **Names unnamed files.** Claude Code looks at files with junk names (`IMG_1234`, `Screenshot 2026-…`, `Untitled 147`, `ChatGPT Image …`, long IDs) and suggests real names. You edit or untick them, then rename. Every rename can be undone.
 - **More folders.** Add Desktop, Dropbox or a project folder with **Add folder…**. Each location has an on/off switch for search. Organize only ever changes Downloads.
+- **Include subfolders.** Turn this switch off to show and count only the files at the top level of each location or folder.
 - **Star and select.** Hover a file to star it. Drag a box (or ⌘-click, Shift-click, ⌘A) to select many files, then Star, Unstar or Move to Trash.
 - **Right-click a folder** in the left column: Optimize names, Show in Finder (File Explorer on Windows), or Delete all contents (strong warning, you type the folder name, everything goes to the Trash or Recycle Bin).
 - **Watches** your folders and updates the index a few seconds after files change. The status at the bottom left shows progress and time left.

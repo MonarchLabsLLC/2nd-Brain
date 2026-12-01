@@ -26,9 +26,9 @@ function captureSql(fn) {
 }
 
 test('a filtered search runs the text search once, not once for each file', () => {
-  for (const o of [{ q: 'a' }, { q: 'logo', category: 'image' }, { q: 'logo', root }, { q: 'a', folder: 'Docs', sort: 'newest' }]) {
+  for (const o of [{ q: 'a' }, { q: 'logo', category: 'image' }, { q: 'logo', root }, { q: 'a', folder: 'Docs', sort: 'newest' }, { q: 'a', subfolders: false }]) {
     const sqls = captureSql(() => searchFiles(o)).filter((s) => s.includes('files_fts MATCH'));
-    assert.equal(sqls.length, 2);
+    assert.equal(sqls.length, o.subfolders === false ? 3 : 2); // the extra one counts matches in subfolders
     for (const sql of sqls) {
       const st = getDb().prepare(`EXPLAIN QUERY PLAN ${sql}`);
       const args = Array.from({ length: (sql.match(/\?/g) || []).length }, (_, i) => (i === 0 ? '"a"*' : 1));
