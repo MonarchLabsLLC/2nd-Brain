@@ -35,11 +35,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
-  func load() { webView.load(URLRequest(url: appURL)) }
+  func load() { webView.load(URLRequest(url: appURL, timeoutInterval: 10)) }
 
-  // If the background service is not running, start it and try again.
+  // If the background service is not running, start it and try again. If it runs but does not
+  // answer, restart it, so the window never stays blank.
   func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-    if retries == 0 { startService() }
+    let timedOut = (error as NSError).code == NSURLErrorTimedOut
+    if retries == 0 || timedOut { startService(restart: timedOut) }
     retries += 1
     if retries <= 20 {
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { self.load() }
@@ -55,10 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { retries = 0 }
 
-  func startService() {
+  func startService(restart: Bool) {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-    p.arguments = ["kickstart", "gui/\(getuid())/com.2ndbrain.app"]
+    p.arguments = ["kickstart"] + (restart ? ["-k"] : []) + ["gui/\(getuid())/com.2ndbrain.app"]
     try? p.run()
   }
 

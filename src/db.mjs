@@ -10,6 +10,7 @@ export function getDb(dbPath = DB_PATH) {
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA busy_timeout = 5000;
+    PRAGMA journal_size_limit = 16777216;
     PRAGMA foreign_keys = ON;
 
     CREATE TABLE IF NOT EXISTS files (
@@ -52,13 +53,6 @@ export function getDb(dbPath = DB_PATH) {
       INSERT INTO files_fts(files_fts, rowid, name, rel_path, source_url, tags, content)
       VALUES ('delete', old.id, old.name, old.rel_path, old.source_url, old.tags, old.content);
     END;
-    CREATE TRIGGER IF NOT EXISTS files_au AFTER UPDATE ON files BEGIN
-      INSERT INTO files_fts(files_fts, rowid, name, rel_path, source_url, tags, content)
-      VALUES ('delete', old.id, old.name, old.rel_path, old.source_url, old.tags, old.content);
-      INSERT INTO files_fts(rowid, name, rel_path, source_url, tags, content)
-      VALUES (new.id, new.name, new.rel_path, new.source_url, new.tags, new.content);
-    END;
-
     CREATE TABLE IF NOT EXISTS plans (
       id TEXT PRIMARY KEY,
       created_at INTEGER NOT NULL,
@@ -78,6 +72,22 @@ export function getDb(dbPath = DB_PATH) {
 
     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
   `);
+  // Re-index text only when a searchable column changes. Every scan updates seen_at on every file,
+  // and older indexes rewrote the whole text index each time.
+  const trigger = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'files_au'").get();
+  if (!trigger?.sql.includes('UPDATE OF')) {
+    db.exec(`
+      BEGIN IMMEDIATE;
+      DROP TRIGGER IF EXISTS files_au;
+      CREATE TRIGGER files_au AFTER UPDATE OF name, rel_path, source_url, tags, content ON files BEGIN
+        INSERT INTO files_fts(files_fts, rowid, name, rel_path, source_url, tags, content)
+        VALUES ('delete', old.id, old.name, old.rel_path, old.source_url, old.tags, old.content);
+        INSERT INTO files_fts(rowid, name, rel_path, source_url, tags, content)
+        VALUES (new.id, new.name, new.rel_path, new.source_url, new.tags, new.content);
+      END;
+      COMMIT;
+    `);
+  }
   // Migration: indexes made before multi-folder support have no root column.
   const cols = db.prepare('PRAGMA table_info(files)').all().map((c) => c.name);
   if (!cols.includes('root')) {

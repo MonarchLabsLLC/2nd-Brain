@@ -50,14 +50,16 @@ export function searchFiles(o = {}) {
     newest: 'f.mtime DESC', oldest: 'f.mtime ASC', name: 'f.name COLLATE NOCASE ASC', largest: 'f.size DESC',
   }[sort] || 'f.mtime DESC';
 
+  // CROSS JOIN makes SQLite run the text search once, then look up each file. With a plain JOIN it
+  // can list the files first and repeat the whole text search for every file, which takes minutes.
   let sql; let countSql;
   const w = where.length ? `AND ${where.join(' AND ')}` : '';
   if (fts) {
     sql = `SELECT ${LIST_COLS}, bm25(files_fts, 10.0, 4.0, 2.0, 8.0, 1.0) AS rank,
              snippet(files_fts, 4, '«', '»', '…', 14) AS snippet
-           FROM files_fts JOIN files f ON f.id = files_fts.rowid
+           FROM files_fts CROSS JOIN files f ON f.id = files_fts.rowid
            WHERE files_fts MATCH ? ${w} ORDER BY ${order} LIMIT ? OFFSET ?`;
-    countSql = `SELECT count(*) n FROM files_fts JOIN files f ON f.id = files_fts.rowid WHERE files_fts MATCH ? ${w}`;
+    countSql = `SELECT count(*) n FROM files_fts CROSS JOIN files f ON f.id = files_fts.rowid WHERE files_fts MATCH ? ${w}`;
     args.unshift(fts);
   } else {
     sql = `SELECT ${LIST_COLS} FROM files f WHERE 1=1 ${w} ORDER BY ${order} LIMIT ? OFFSET ?`;

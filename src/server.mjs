@@ -42,7 +42,11 @@ async function readJson(req) {
 async function sendFile(res, file, type, cache = 'private, max-age=3600') {
   const st = await fsp.stat(file);
   res.writeHead(200, { 'Content-Type': type || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': cache });
-  fs.createReadStream(file).pipe(res);
+  const stream = fs.createReadStream(file);
+  // A cloud file can fail while it is read. Drop this one response; do not crash the server.
+  stream.on('error', (e) => { console.error(`Cannot read ${file}: ${e.message}`); res.destroy(); });
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
 }
 
 // ---------- routes ----------
